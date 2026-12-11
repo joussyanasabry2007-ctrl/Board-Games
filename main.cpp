@@ -1,9 +1,12 @@
 #include "BoardGame_Framework.h"
 #include "XO_Game.h"
 #include "Memory_Game.h"
+#include "Pyramid_Game.h"
+#include "Infinity_Game.h"
+#include "4x4_Game.h"
 #include <iostream>
-#include "Numerical_Game.h"
 #include <limits>
+
 /*void play_xo() {
     auto ui = std::make_shared<XOConsoleUI>();
     auto board = std::make_shared<XOBoard>();
@@ -27,8 +30,10 @@ int main() {
         std::cout << "\n==============================\n"
             << "   FCAI Board Games Menu\n"
             << "==============================\n"
-            << "1. Numerical_Game\n"
+            << "1. Infinity_Game\n"
             << "2. Memory_Game\n"
+            <<"3. Pyramid_Game\n"
+            <<"4. 4x4_Game\n"
             << "0. Exit\n"
             << "Choose a game: ";
 
@@ -43,15 +48,22 @@ int main() {
 
         switch (choice) {
         case 1:
-            play_game <int,NumericalBoard,NumericalConsoleUI>();
+            play_game<char,InfinityBoard,InfinityConsoleUI>();
             break;
         case 2:
             play_game <char, MemoryBoard ,MemoryConsoleUI>();
+            break;
+        case 3:
+            play_game <char, PyramidBoard ,PyramidConsoleUI>();
+            break;
+        case 4:
+            play_game <char, FourByFourBoard ,FourByFourConsoleUI>();
             break;
         default:
             std::cout << "Invalid choice. Try again.\n";
             break;
         }
     }
+    
     return 0;
 }
