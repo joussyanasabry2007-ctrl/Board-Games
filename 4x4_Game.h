@@ -6,10 +6,13 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 class FourByFourBoard : public bgf::Board<char> {
 private:
     static constexpr char BLANK = ' ';
+    std::unordered_map<std::string,int>position_counts;
+    std::string position_key() const;
 
 public:
     FourByFourBoard();

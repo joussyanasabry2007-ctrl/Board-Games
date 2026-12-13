@@ -3,33 +3,103 @@
 #include <iostream>
 #include <limits>
 
+using namespace bgf;
+
 FourByFourBoard::FourByFourBoard()
     : bgf::Board<char>(4, 4, BLANK) {
+   const char start[4] [4]={
+        {'O', 'X', 'O', 'X'},
+        {' ', ' ', ' ', ' '},
+        {' ', ' ', ' ', ' '},
+        {'X', 'O', 'X', 'O'}
+   };
+
+for(int i=0; i<4;i++){
+    for(int j=0; j<4;j++){
+        board[i][j]=start[i][j];
+        
+    }
+}
+    n_moves =0;
+
+    position_counts[position_key()]=1;
+}
+
+
+std::string FourByFourBoard::position_key()const{
+    std::string key;
+
+    for(const auto & row:board){
+        for (char column:row) key +=column;
+    key += static_cast<char>('0'+(n_moves%2));
+        
+    }
+    return key;
 }
 
 bool FourByFourBoard::update_board(const bgf::Move<char>& move) {
-    int x = move.get_x();
-    int y = move.get_y();
+    int to_x = move.get_x();
+    int to_y = move.get_y();
     char sym = move.get_symbol();
 
-    if (!in_bounds(x, y) || board[x][y] != BLANK) {
+    //must have an origin
+    if (!move.has_origin()){
         return false;
     }
 
-    board[x][y] = sym;
+    int from_x=*move.get_from_x();
+    int from_y=*move.get_from_y();
+
+    //check boundaries
+    if(!in_bounds(to_x,to_y)|| !in_bounds(from_x,from_y)){
+        return false;
+    }
+    
+    //source and dest must contain the play is piece
+    if(board[from_x][from_y]!= sym || board[to_x][to_y] !=BLANK) return false;
+
+    
+
+    // only horizontal or vertical movement
+    int Distance = abs(to_x-from_x)+ abs(to_y-from_y);
+
+    if (Distance !=1) return false;
+
+    //move the piece
+    board[from_x][from_y]=BLANK;
+    board[to_x][to_y]= sym;
     ++n_moves;
+
+    ++position_counts[position_key()];
     return true;
 }
 
 bool FourByFourBoard::undo_move(const bgf::Move<char>& move) {
-    int x = move.get_x();
-    int y = move.get_y();
+    
+    if(!move.has_origin()) return false;
 
-    if (!in_bounds(x, y) || board[x][y] == BLANK) {
+    int to_x = move.get_x();
+    int to_y = move.get_y();
+
+    int from_x= *move.get_from_x();
+    int from_y=*move.get_from_y();
+
+    char sym = move.get_symbol();
+    if (!in_bounds(to_x, to_y) || ! in_bounds(from_x,from_y)) {
         return false;
-    }
+    } 
+    
+    if(board[to_x][to_y]!= sym || board[from_x][from_y] != BLANK) return false;
 
-    board[x][y] = BLANK;
+    auto it = position_counts.find(position_key());
+
+    if (it != position_counts.end() && --it->second<=0) {
+       position_counts.erase(it);
+    }
+   
+    board[to_x][to_y] = BLANK;
+    board[from_x][from_y]=sym;
+
     --n_moves;
     return true;
 }
@@ -50,103 +120,139 @@ return Win(0 ,0,1,1,2,2)||Win(1,0,2,1,3,2)||Win(0,3,1,2,2,1)||Win(1,2,2,1,3,0)||
  
 }
 
+
+
+
 bool  FourByFourBoard::is_draw(const bgf::Player<char>& player) const {
-    return n_moves == 16 && !is_win(player);
+    if (is_win(player)) return false;
+
+    auto it = position_counts.find(position_key());
+    return it != position_counts.end() && it -> second >=3;
+
+   
 }
+
+
+
+
 std::unique_ptr<bgf::Board<char>> FourByFourBoard::clone() const {
     return std::make_unique<FourByFourBoard>(*this);
 }
 
 std::vector<bgf::Move<char>>FourByFourBoard::get_valid_moves(char symbol) const {
     std::vector<bgf::Move<char>> moves;
-    moves.reserve(16 - n_moves);
 
-    for (int i = 0; i < rows; ++i) {
-        for (int j = 0; j < columns; ++j) {
-            if (board[i][j] == BLANK) {
-                moves.emplace_back(i, j, symbol);
+    const int dx[] ={-1,1,0,0};
+    const int dy[]={0,0,-1,1};
+
+    
+
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) {
+            if (board[i][j] != symbol) continue; 
+
+            for (int k=0; k<4;k++){
+                int new_X = i+dx[k];
+                int new_y= j+dy[k];
+
+                if(in_bounds(new_X,new_y)&& board[new_X][new_y]==BLANK){
+                    moves.emplace_back(new_X,new_y,symbol,i,j);
+                }
             }
         }
     }
     return moves;
 }
- FourByFourMinimaxPlayer:: FourByFourMinimaxPlayer(std::string name, char symbol)
-    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {
+
+
+
+
+namespace {
+// heuristic: نوافذ من 3 فيها قطعتين ليا + فاضية - نفس الكلام للخصم
+int evaluate(const Board<char>& b, char me, char opp) {
+    const int dirs[4][2] = { {0, 1}, {1, 0}, {1, 1}, {1, -1} };
+    int score = 0;
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; c < 4; ++c)
+            for (auto& d : dirs) {
+                int r2 = r + 2 * d[0], c2 = c + 2 * d[1];
+                if (!b.in_bounds(r2, c2)) continue;
+                int mine = 0, theirs = 0;
+                for (int k = 0; k < 3; ++k) {
+                    char ch = b.get_cell(r + k * d[0], c + k * d[1]);
+                    if (ch == me) ++mine;
+                    else if (ch == opp) ++theirs;
+                }
+                if (mine == 2 && theirs == 0) score += 5;
+                if (theirs == 2 && mine == 0) score -= 5;
+            }
+    return score;
+}
 }
 
-char  FourByFourMinimaxPlayer::opponent_symbol() const {
-    return (this->symbol == 'X') ? 'O' : 'X';
+FourByFourMinimaxPlayer::FourByFourMinimaxPlayer(std::string name, char symbol)
+    : Player<char>(name, symbol, PlayerType::AI) {}
+
+char FourByFourMinimaxPlayer::opponent_symbol() const {
+    return symbol == 'X' ? 'O' : 'X';
 }
 
+int FourByFourMinimaxPlayer::minimax(Board<char>& b, int depth, int alpha, int beta,
+                                     bool maximizing,
+                                     const Player<char>& self,
+                                     const Player<char>& opp) const {
+    if (b.is_win(self)) return 1000 + depth;
+    if (b.is_win(opp))  return -1000 - depth;
+    if (b.is_draw(self)) return 0;
+    if (depth == 0) return evaluate(b, self.get_symbol(), opp.get_symbol());
 
-static const int MAX_DEPTH=4;
+    char mover = maximizing ? self.get_symbol() : opp.get_symbol();
+    auto moves = b.get_valid_moves(mover);
+    if (moves.empty()) return 0;
 
-int  FourByFourMinimaxPlayer::minimax(bgf::Board<char>& sim_board, int depth,int alpha,int beta, bool is_maximizing,
-            const bgf::Player<char>& self_probe,
-            const bgf::Player<char>& opp_probe) const {
+    int best = maximizing ? std::numeric_limits<int>::min()
+                          : std::numeric_limits<int>::max();
+    for (const auto& m : moves) {
+        b.update_board(m);
+        int score = minimax(b, depth - 1, alpha, beta, !maximizing, self, opp);
+        b.undo_move(m);
 
-    if (sim_board.is_win(self_probe)) return 100 - depth;
-    if (sim_board.is_win(opp_probe)) return depth - 100;
-    if (sim_board.is_draw(self_probe)) return 0;
-    if(depth>=MAX_DEPTH) return 0;
-
-    if (is_maximizing) {
-        int best = -1000;
-        for (const auto& move : sim_board.get_valid_moves(this->symbol)) {
-            sim_board.update_board(move);
-            best=  std::max(best, minimax(sim_board, depth + 1,alpha ,beta,false,self_probe,opp_probe));
-            sim_board.undo_move(move);
-            alpha = std:: max(best,alpha);
-            if(beta<=alpha) break;
-        }
-        return best;
+        if (maximizing) { best = std::max(best, score); alpha = std::max(alpha, score); }
+        else            { best = std::min(best, score); beta  = std::min(beta, score); }
+        if (beta <= alpha) break;
     }
-    else {
-        int best =1000;
-        for (const auto& move : sim_board.get_valid_moves(opponent_symbol())) {
-            sim_board.update_board(move);
-            best = std::min(best, minimax(sim_board, depth + 1,alpha,beta, true,self_probe,opp_probe));
-            sim_board.undo_move(move);
-            beta = std:: min(best,beta);
-            if(beta<=alpha) break;
-        }
-        return best;
-    }
+    return best;
 }
- 
-std::optional<bgf::Move<char>>  FourByFourMinimaxPlayer::choose_move() {
-    const bgf::Board<char>* board = this->get_board_ptr();
-    if (!board) return std::nullopt;
 
-    std::unique_ptr<bgf::Board<char>> sim_board = board->clone();
-    if (!sim_board) return std::nullopt;
+std::optional<Move<char>> FourByFourMinimaxPlayer::choose_move() {
+    const Board<char>* real = get_board_ptr();
+    if (!real) return std::nullopt;
 
-    std::vector<bgf::Move<char>> candidates = sim_board->get_valid_moves(this->symbol);
-    if (candidates.empty()) return std::nullopt;
+    auto moves = real->get_valid_moves(symbol);
+    if (moves.empty()) return std::nullopt;
 
-    bgf::Player<char> self_probe(this->name, this->symbol, bgf::PlayerType::AI);
-    bgf::Player<char> opp_probe("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
+    auto sim = real->clone();
+    FourByFourMinimaxPlayer self(name, symbol);
+    FourByFourMinimaxPlayer opp("opponent", opponent_symbol());
 
-    int best_score = -1000;
-    std::optional<bgf::Move<char>> best_move = std::nullopt;
+    const int DEPTH = 4;
+    int best_score = std::numeric_limits<int>::min();
+    Move<char> best_move = moves[0];
 
-    for (const auto& move : candidates) {
-        sim_board->update_board(move);
-        int score = minimax(*sim_board, 1,-1000,1000, false,self_probe,opp_probe);
-        sim_board->undo_move(move);
-
-        if (score > best_score) {
-            best_score = score;
-            best_move = move;
-        }
+    for (const auto& m : moves) {
+        sim->update_board(m);
+        int score = minimax(*sim, DEPTH - 1,
+                            std::numeric_limits<int>::min(),
+                            std::numeric_limits<int>::max(),
+                            false, self, opp);
+        sim->undo_move(m);
+        if (score > best_score) { best_score = score; best_move = m; }
     }
-
     return best_move;
 }
 
-
 FourByFourConsoleUI::FourByFourConsoleUI()
-    : bgf::ConsoleUI<char>(3) {
+    : bgf::ConsoleUI<char>(4) {
 }
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> FourByFourConsoleUI::setup_players() {
@@ -172,15 +278,16 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> FourByFourConsoleUI::setup_pla
 }
 
 std::optional<bgf::Move<char>> FourByFourConsoleUI::get_human_move(const bgf::Player<char>& player) {
-    int x, y;
+    int from_x, from_y, to_x,to_y;
     std::cout << "\n" << player.get_name() << " (" << player.get_symbol()
-        << "), enter x and y (0 to 3): ";
+        << "), enter From (x , y) and To (x , y) ";
 
-    while (!(std::cin >> x >> y) || x < 0 || x > 3 || y < 0 || y > 3) {
+    while (!(std::cin >> from_x >> from_y>>to_x>>to_y) || from_x < 0 || from_x > 3 || from_y < 0 || from_y > 3 || to_x<0 ||to_y<0||to_x>3|| to_y>3) {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        std::cout << "Invalid input. Please enter two numbers between 0 and 3: ";
+        std::cout << "Invalid input. Enter: from_x from_y to_x to_y (each 0-3): ";
     }
 
-    return bgf::Move<char>(x, y, player.get_symbol());
+    return bgf::Move<char>(to_x, to_y, player.get_symbol(),from_x,from_y);
 }
+
