@@ -138,6 +138,45 @@ PyramidConsoleUI::PyramidConsoleUI()
     : bgf::ConsoleUI<char>(3) {
 }
 
+std::vector<std::vector<char>> PyramidBoard::get_display_matrix() const {
+    std::vector<std::vector<char>> view(rows, std::vector<char>(columns, ' '));
+
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < columns; ++j) {
+            if (Pyramid_cell(i, j)) {
+                view[i][j] = (board[i][j] == BLANK) ? ' ' : board[i][j];
+            }
+        }
+    }
+    return view;
+}
+
+void PyramidConsoleUI::display_board_matrix(
+    const std::vector<std::vector<char>>& matrix) const {
+    if (matrix.size() < 3 || matrix[0].size() < 5) return;
+
+    std::cout << '\n';
+    for (int i = 0; i < 3; ++i) {
+        int cells = 2 * i + 1;
+        std::string indent((2 - i) * 4, ' ');
+        std::string border = indent;
+        for (int k = 0; k < cells; ++k) border += "+---";
+        border += "+\n";
+
+        std::cout << border << indent;
+        for (int j = 2 - i; j <= 2 + i; ++j) {
+            char ch = matrix[i][j];
+            if (ch == ' ' || ch == '.' || ch == '\0') {
+                std::cout << "|   ";
+            } else {
+                std::cout << "| " << ch << ' ';
+            }
+        }
+        std::cout << "|\n";
+    }
+    std::cout << "+---+---+---+---+---+\n\n";
+}
+
 std::array<std::shared_ptr<bgf::Player<char>>, 2> PyramidConsoleUI::setup_players() {
     auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char> > {
         std::string name = prompt_player_name(label);
