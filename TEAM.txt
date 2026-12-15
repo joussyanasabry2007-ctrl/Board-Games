@@ -1,0 +1,28 @@
+// File with team details and who did which part of the code
+SECTION:      S37,38
+
+ZIP_FILE:      A3_S37,38_Part2_Sarah_20250167_20250171_20250286_20251105.zip
+
+ID1:           20250167
+NAME1:        Joussyana Sabry William
+FILES1:       FourInARow_Game.h,FourInARow_Game.cpp, SUS_Game.h,SUS_Game.cpp ,recording the vedio
+
+ID2:           20250171
+NAME2:         Jessika Sabry William
+FILES2:FiveByFiveBoard.h,FiveByFiveBoard.cpp,Word_board_Game.h,Word_board_Game.cpp
+
+ID3:           20250286
+NAME3:       Salma Adly Saiid
+FILES3:       Diamond_Game.cpp,Diamond_Game.h,Misere_Game.cpp,Misere_Game.h, main.cpp
+
+ID4:           20251105
+NAME4:         Jana Yasser Helal
+FILES4:       4x4_Game.cpp,4x4_Game.h,Pyramid_Game.cpp,Pyramid_Game.h,arranged the report, main.cpp(for the first 2 group games in A3_part1)
+
+
+Developed by the Whole team: gui,Memory_Game.h,Memory_Game.cpp,Infinity_Game.h,Infinity_Game.cpp,
+Numerical_Game.h,Numerical_Game.cpp
+
+GITHUB:        https://github.com/joussyanasabry2007-ctrl/Board-Games
+
+VIDEO_GUI:   
